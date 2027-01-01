@@ -80,18 +80,20 @@ export function BillingGridClient({
   const [exportingExcel, setExportingExcel] = React.useState(false);
 
   const readingInputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
+  const rowsRef = React.useRef<BillingGridRowDTO[]>(initialRows);
 
   const isLocked = approval.status === "APPROVED";
   const meta = BLOCK_META[block];
   const isShop = !meta.hasWaterMeter;
 
   React.useEffect(() => {
+    rowsRef.current = initialRows;
     setRows(initialRows);
-    setSaveStates({});
-    setSaveErrors({});
-  }, [initialRows, block, cycle.id]);
+  }, [initialRows]);
 
   React.useEffect(() => {
+    setSaveStates({});
+    setSaveErrors({});
     setPdfBanner(null);
   }, [block, cycle.id]);
 
@@ -158,43 +160,44 @@ export function BillingGridClient({
     updater: (row: BillingGridRowDTO) => BillingGridRowDTO
   ) {
     let savedRow: BillingGridRowDTO | null = null;
-    setRows((prev) =>
-      prev.map((row) => {
-        if (row.billId !== billId) return row;
-        const draft = updater(row);
-        const calc = calculateMonthlyBill({
-          hasWaterMeter: draft.hasWaterMeter,
-          meters: draft.readings.map((m) => ({
-            previousReading: m.previousReading,
-            currentReading: m.currentReading,
-            isMeterReset: m.isMeterReset,
-            rate: m.rate,
-            priorMonthUnits: m.priorMonthUnits,
-          })),
-          fees: draft,
-          payments: draft.payments.map((p) => ({ mode: p.mode, amount: p.amount })),
-          isApproved: isLocked,
-        });
+    const nextRows = rowsRef.current.map((row) => {
+      if (row.billId !== billId) return row;
+      const draft = updater(row);
+      const calc = calculateMonthlyBill({
+        hasWaterMeter: draft.hasWaterMeter,
+        meters: draft.readings.map((m) => ({
+          previousReading: m.previousReading,
+          currentReading: m.currentReading,
+          isMeterReset: m.isMeterReset,
+          rate: m.rate,
+          priorMonthUnits: m.priorMonthUnits,
+        })),
+        fees: draft,
+        payments: draft.payments.map((p) => ({ mode: p.mode, amount: p.amount })),
+        isApproved: isLocked,
+      });
 
-        const nextRow: BillingGridRowDTO = {
-          ...draft,
-          totalWaterUnits: calc.totalWaterUnits,
-          waterAmount: calc.waterAmount,
-          totalAmount: calc.totalAmount,
-          status: calc.status,
-          readings: draft.readings.map((m, idx) => ({
-            ...m,
-            unitsUsed: calc.meterResults[idx]?.unitsUsed ?? null,
-            amount: calc.meterResults[idx]?.amount ?? 0,
-          })),
-        };
-        savedRow = nextRow;
-        return nextRow;
-      })
-    );
+      const nextRow: BillingGridRowDTO = {
+        ...draft,
+        totalWaterUnits: calc.totalWaterUnits,
+        waterAmount: calc.waterAmount,
+        totalAmount: calc.totalAmount,
+        status: calc.status,
+        readings: draft.readings.map((m, idx) => ({
+          ...m,
+          unitsUsed: calc.meterResults[idx]?.unitsUsed ?? null,
+          amount: calc.meterResults[idx]?.amount ?? 0,
+        })),
+      };
+      savedRow = nextRow;
+      return nextRow;
+    });
+
+    rowsRef.current = nextRows;
+    setRows(nextRows);
 
     if (savedRow) {
-      // Immediate synchronous save to localStorage (zero lost numbers on refresh!)
+      // Truly synchronous save to dbRef + localStorage (survives immediate navigation & refresh!)
       saveRowNow(savedRow);
     }
   }

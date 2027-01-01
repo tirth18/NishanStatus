@@ -12,6 +12,7 @@ import {
   computeBlockBillingData,
   computeCycleReceiptsData,
   createCycleInDb,
+  updateBillInDb,
 } from "../src/lib/local-store";
 import {
   detectBlockFromHint,
@@ -138,5 +139,74 @@ describe("PDF Previous Reading Embed & Parser (No-Database Carry Forward)", () =
     expect(res.entries.find((e) => e.unitNumber === "102")?.previousReadingFromPdf).toBe(1978);
     expect(res.entries.find((e) => e.unitNumber === "103")?.previousReadingFromPdf).toBe(1133);
     expect(res.entries.find((e) => e.unitNumber === "201")?.previousReadingFromPdf).toBe(1721);
+  });
+
+  it("persists Block B single & dual-meter readings across JSON storage round-trip", () => {
+    const db = createSeedDatabase();
+    const blockB = computeBlockBillingData(db, "cycle-2026-12", "BLOCK_B")!;
+    const b102 = blockB.rows.find((r) => r.unitNumber === "102")!;
+    const b502 = blockB.rows.find((r) => r.unitNumber === "502")!;
+
+    let next = updateBillInDb(db, b102.billId, {
+      maintenanceAmount: b102.maintenanceAmount,
+      shareContribution: 0,
+      transferFee: 0,
+      meterServiceCharge: 0,
+      penalty: 0,
+      shareTransferFee: 0,
+      otherCharge: 0,
+      remarks: null,
+      reviewFlag: false,
+      readings: [
+        {
+          readingId: b102.readings[0].readingId,
+          previousReading: b102.readings[0].previousReading,
+          currentReading: 1450,
+          isMeterReset: false,
+        },
+      ],
+      payments: [],
+    });
+    expect(next.error).toBeUndefined();
+
+    next = updateBillInDb(next.db, b502.billId, {
+      maintenanceAmount: b502.maintenanceAmount,
+      shareContribution: 0,
+      transferFee: 0,
+      meterServiceCharge: 0,
+      penalty: 0,
+      shareTransferFee: 0,
+      otherCharge: 0,
+      remarks: null,
+      reviewFlag: false,
+      readings: [
+        {
+          readingId: b502.readings[0].readingId,
+          previousReading: b502.readings[0].previousReading,
+          currentReading: 1580,
+          isMeterReset: false,
+        },
+        {
+          readingId: b502.readings[1].readingId,
+          previousReading: b502.readings[1].previousReading,
+          currentReading: 880,
+          isMeterReset: false,
+        },
+      ],
+      payments: [],
+    });
+    expect(next.error).toBeUndefined();
+
+    // Simulate localStorage write + read after navigating to Approvals and back
+    const reloaded = JSON.parse(JSON.stringify(next.db));
+    const afterB = computeBlockBillingData(reloaded, "cycle-2026-12", "BLOCK_B")!;
+    const r102 = afterB.rows.find((r) => r.unitNumber === "102")!;
+    const r502 = afterB.rows.find((r) => r.unitNumber === "502")!;
+
+    expect(r102.readings[0].currentReading).toBe(1450);
+    expect(r102.readings[0].unitsUsed).toBe(22);
+    expect(r502.readings[0].currentReading).toBe(1580);
+    expect(r502.readings[1].currentReading).toBe(880);
+    expect(r502.totalWaterUnits).toBe(25 + 17);
   });
 });
