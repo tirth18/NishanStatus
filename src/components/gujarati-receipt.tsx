@@ -167,63 +167,63 @@ export function GujaratiReceipt({
             </p>
           </div>
 
-          {/* Stacked Vertical Meta Fields (Large & Clear for Reading + Pen Entry) */}
-          <div className="mt-2 space-y-1.5 border-b-[1.5px] border-black pb-2 text-[11px]">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex flex-1 items-baseline gap-1">
-                <span className="shrink-0 font-bold">પહોંચ નં.</span>
-                <span className="flex-1 border-b border-dotted border-black px-1 font-mono text-[10.5px] font-bold">
+          {/* Stacked Vertical Meta Fields (Full-width owner name + clean underline offset for html2canvas) */}
+          <div className="mt-2 space-y-1.5 border-b-[1.5px] border-black pb-2.5 text-[11px]">
+            <div className="flex items-end justify-between gap-2">
+              <div className="flex flex-1 items-end gap-1.5">
+                <span className="shrink-0 pb-[5px] font-bold leading-snug">પહોંચ નં.</span>
+                <span className="flex-1 border-b border-dotted border-black px-1 pb-[5px] font-mono text-[10.5px] font-bold leading-snug">
                   {receipt.receiptNo}
                 </span>
               </div>
-              <div className="flex items-baseline gap-1">
-                <span className="shrink-0 font-bold">તા.</span>
-                <span className="border-b border-dotted border-black px-1 font-semibold">
+              <div className="flex shrink-0 items-end gap-1">
+                <span className="shrink-0 pb-[5px] font-bold leading-snug">તા.</span>
+                <span className="border-b border-dotted border-black px-1 pb-[5px] font-semibold leading-snug">
                   {formatDateDDMMYYYY(receipt.receiptDate)}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex min-w-0 flex-1 items-baseline gap-1">
-                <span className="shrink-0 font-bold">સભ્યશ્રી</span>
-                <span className="truncate border-b border-dotted border-black px-1 font-bold text-[11.5px] flex-1">
-                  {receipt.ownerName}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-baseline gap-1">
-                <span className="font-bold">{blockMeta.unitLabelGu}</span>
-                <span className="border-b border-dotted border-black px-1.5 font-extrabold text-[12px]">
+            {/* Full-width owner name row so long Gujarati/shop names never clip */}
+            <div className="flex items-end gap-1.5">
+              <span className="shrink-0 pb-[6px] font-bold leading-snug">સભ્યશ્રી</span>
+              <span className="flex-1 border-b border-dotted border-black px-1 pb-[6px] text-[11.5px] font-bold leading-[1.45]">
+                {receipt.ownerName}
+              </span>
+            </div>
+
+            <div className="flex items-end justify-between gap-2">
+              <div className="flex shrink-0 items-end gap-1.5">
+                <span className="shrink-0 pb-[5px] font-bold leading-snug">{blockMeta.unitLabelGu}</span>
+                <span className="min-w-[60px] border-b border-dotted border-black px-1.5 pb-[5px] text-center text-[12px] font-extrabold leading-snug whitespace-nowrap">
                   {isShop
                     ? receipt.unitNumber
                     : `${blockMeta.shortCode}-${receipt.unitNumber}`}
                 </span>
               </div>
-            </div>
-
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-1">
-                <span className="shrink-0 font-bold">આપના તરફથી</span>
-                <span className="min-w-[68px] border-b border-dotted border-black px-1 text-center text-[11.5px] font-extrabold">
+              <div className="flex flex-1 items-end justify-end gap-1.5">
+                <span className="shrink-0 pb-[5px] font-bold leading-snug">આપના તરફથી</span>
+                <span className="min-w-[74px] border-b border-dotted border-black px-1 pb-[5px] text-center text-[12px] font-extrabold leading-snug">
                   ₹{receipt.totalAmount}.00
                 </span>
               </div>
-              <div className="flex min-w-0 flex-1 items-baseline gap-1">
-                <span className="shrink-0 font-bold">રોકડા/ચેક</span>
-                <span className="min-w-[40px] flex-1 truncate border-b border-dotted border-black px-1 text-[10px]">
-                  {paymentSummary || " "}
-                </span>
-              </div>
             </div>
 
-            <div className="flex items-baseline gap-1.5">
-              <span className="shrink-0 font-bold">બેંક</span>
-              <span className="flex-1 border-b border-dotted border-black px-1">
-                {bankName || " "}
+            <div className="flex items-end gap-1.5">
+              <span className="shrink-0 pb-[5px] font-bold leading-snug">રોકડા/ચેક</span>
+              <span className="flex-1 border-b border-dotted border-black px-1 pb-[5px] text-[10px] leading-[1.4]">
+                {paymentSummary || "\u00A0"}
               </span>
-              <span className="shrink-0 font-bold">શાખા</span>
-              <span className="w-[72px] border-b border-dotted border-black px-1">
-                {branchName || " "}
+            </div>
+
+            <div className="flex items-end gap-1.5">
+              <span className="shrink-0 pb-[5px] font-bold leading-snug">બેંક</span>
+              <span className="flex-1 border-b border-dotted border-black px-1 pb-[5px] leading-[1.4]">
+                {bankName || "\u00A0"}
+              </span>
+              <span className="shrink-0 pb-[5px] font-bold leading-snug">શાખા</span>
+              <span className="w-[76px] border-b border-dotted border-black px-1 pb-[5px] leading-[1.4]">
+                {branchName || "\u00A0"}
               </span>
             </div>
           </div>
