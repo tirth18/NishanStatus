@@ -16,7 +16,7 @@ import { appendPayloadToPdfBytes } from "./pdf-parser";
 export async function downloadElementsAsPdf(
   elements: HTMLElement[],
   filename: string,
-  perPage: 1 | 2 = 1,
+  perPage: 1 | 2 | 4 = 4,
   embeddedPayload?: PdfEmbeddedPayload
 ): Promise<void> {
   if (elements.length === 0) return;
@@ -41,12 +41,16 @@ export async function downloadElementsAsPdf(
 
   const pageWidth = 210;
   const pageHeight = 297;
-  const marginX = 10;
-  const marginY = 10;
+  const cols = perPage === 4 ? 2 : 1;
+  const rows = perPage === 4 ? 2 : perPage === 2 ? 2 : 1;
+  const marginX = perPage === 4 ? 6 : 10;
+  const marginY = perPage === 4 ? 6 : 10;
+  const colGap = perPage === 4 ? 5 : 0;
+  const rowGap = perPage === 4 ? 5 : 6;
   const usableWidth = pageWidth - marginX * 2;
   const usableHeight = pageHeight - marginY * 2;
-  const slotGap = 6;
-  const slotHeight = perPage === 2 ? (usableHeight - slotGap) / 2 : usableHeight;
+  const slotWidth = (usableWidth - colGap * (cols - 1)) / cols;
+  const slotHeight = (usableHeight - rowGap * (rows - 1)) / rows;
 
   for (let i = 0; i < elements.length; i++) {
     const el = elements[i];
@@ -55,8 +59,11 @@ export async function downloadElementsAsPdf(
       pdf.addPage();
     }
 
+    const colIdx = slotIdx % cols;
+    const rowIdx = Math.floor(slotIdx / cols);
+
     const canvas = await html2canvas(el, {
-      scale: 2,
+      scale: perPage === 4 ? 2.2 : 2,
       backgroundColor: "#ffffff",
       useCORS: true,
       logging: false,
@@ -64,7 +71,7 @@ export async function downloadElementsAsPdf(
 
     const imgData = canvas.toDataURL("image/png");
     const imgRatio = canvas.width / canvas.height;
-    let drawW = usableWidth;
+    let drawW = slotWidth;
     let drawH = drawW / imgRatio;
 
     if (drawH > slotHeight) {
@@ -72,8 +79,8 @@ export async function downloadElementsAsPdf(
       drawW = drawH * imgRatio;
     }
 
-    const x = marginX + (usableWidth - drawW) / 2;
-    const y = marginY + slotIdx * (slotHeight + slotGap);
+    const x = marginX + colIdx * (slotWidth + colGap) + (slotWidth - drawW) / 2;
+    const y = marginY + rowIdx * (slotHeight + rowGap) + (slotHeight - drawH) / 2;
 
     pdf.addImage(imgData, "PNG", x, y, drawW, drawH, undefined, "FAST");
   }

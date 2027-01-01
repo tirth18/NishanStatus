@@ -51,7 +51,7 @@ export function InvoicesClient({
   );
   const [search, setSearch] = React.useState("");
   const [paymentFilter, setPaymentFilter] = React.useState<"ALL" | "PAID" | "UNPAID">("ALL");
-  const [perPage, setPerPage] = React.useState<1 | 2>(1);
+  const [perPage, setPerPage] = React.useState<1 | 2 | 4>(4);
   const [previewReceipt, setPreviewReceipt] = React.useState<ReceiptViewDTO | null>(null);
   const [printMode, setPrintMode] = React.useState<"SINGLE" | "BATCH">("BATCH");
   const [downloadingPdf, setDownloadingPdf] = React.useState(false);
@@ -189,6 +189,17 @@ export function InvoicesClient({
                 }`}
               >
                 2 / Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setPerPage(4)}
+                className={`rounded px-2.5 py-1 font-medium ${
+                  perPage === 4
+                    ? "bg-blue-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                4 / Page
               </button>
             </div>
 
@@ -410,7 +421,11 @@ export function InvoicesClient({
         {pagedReceipts.map((pageGroup, pIdx) => (
           <div
             key={pIdx}
-            className="print-page-break space-y-4 print:space-y-3"
+            className={
+              perPage === 4
+                ? "print-page-break grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-2 print:gap-2"
+                : "print-page-break space-y-4 print:space-y-3"
+            }
           >
             {pageGroup.map((r) => (
               <div
@@ -423,6 +438,7 @@ export function InvoicesClient({
                   receipt={r}
                   settings={settings}
                   compact={perPage === 2}
+                  quad={perPage === 4}
                 />
               </div>
             ))}
