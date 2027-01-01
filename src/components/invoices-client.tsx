@@ -423,13 +423,14 @@ export function InvoicesClient({
             key={pIdx}
             className={
               perPage === 4
-                ? "print-page-break grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-2 print:gap-2"
+                ? "print-page-break grid grid-cols-1 place-items-center gap-4 md:grid-cols-2 print:grid-cols-2 print:gap-2"
                 : "print-page-break space-y-4 print:space-y-3"
             }
           >
             {pageGroup.map((r) => (
               <div
                 key={r.billId}
+                className={perPage === 4 ? "w-fit" : undefined}
                 ref={(el) => {
                   printRefs.current[r.billId] = el;
                 }}

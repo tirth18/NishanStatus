@@ -43,27 +43,40 @@ export async function downloadElementsAsPdf(
   const pageHeight = 297;
   const cols = perPage === 4 ? 2 : 1;
   const rows = perPage === 4 ? 2 : perPage === 2 ? 2 : 1;
-  const marginX = perPage === 4 ? 6 : 10;
-  const marginY = perPage === 4 ? 6 : 10;
-  const colGap = perPage === 4 ? 5 : 0;
-  const rowGap = perPage === 4 ? 5 : 6;
+  const marginX = perPage === 4 ? 4 : 10;
+  const marginY = perPage === 4 ? 4 : 10;
+  const colGap = perPage === 4 ? 4 : 0;
+  const rowGap = perPage === 4 ? 4 : 6;
   const usableWidth = pageWidth - marginX * 2;
   const usableHeight = pageHeight - marginY * 2;
   const slotWidth = (usableWidth - colGap * (cols - 1)) / cols;
   const slotHeight = (usableHeight - rowGap * (rows - 1)) / rows;
+
+  const drawCutGuides = () => {
+    if (perPage !== 4) return;
+    pdf.setDrawColor(160, 160, 160);
+    pdf.setLineWidth(0.2);
+    pdf.setLineDashPattern([2, 2], 0);
+    pdf.line(pageWidth / 2, 2, pageWidth / 2, pageHeight - 2);
+    pdf.line(2, pageHeight / 2, pageWidth - 2, pageHeight / 2);
+    pdf.setLineDashPattern([], 0);
+  };
+
+  drawCutGuides();
 
   for (let i = 0; i < elements.length; i++) {
     const el = elements[i];
     const slotIdx = i % perPage;
     if (i > 0 && slotIdx === 0) {
       pdf.addPage();
+      drawCutGuides();
     }
 
     const colIdx = slotIdx % cols;
     const rowIdx = Math.floor(slotIdx / cols);
 
     const canvas = await html2canvas(el, {
-      scale: perPage === 4 ? 2.2 : 2,
+      scale: perPage === 4 ? 3 : 2,
       backgroundColor: "#ffffff",
       useCORS: true,
       logging: false,

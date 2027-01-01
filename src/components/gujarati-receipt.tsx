@@ -52,10 +52,8 @@ export function GujaratiReceipt({
           .join(", ")
       : "";
 
-  const bankName =
-    receipt.payments.find((p) => p.bankName)?.bankName ?? "";
-  const branchName =
-    receipt.payments.find((p) => p.branchName)?.branchName ?? "";
+  const bankName = receipt.payments.find((p) => p.bankName)?.bankName ?? "";
+  const branchName = receipt.payments.find((p) => p.branchName)?.branchName ?? "";
 
   const curReadingText = isShop
     ? ""
@@ -77,13 +75,7 @@ export function GujaratiReceipt({
     ? ""
     : formatDualMeterUnitsLine(receipt.meters.map((m) => m.unitsUsed));
 
-  const cellPad = quad
-    ? "px-1.5 py-[2px] text-[10px]"
-    : compact
-    ? "px-2 py-0.5 text-[11px]"
-    : "px-2.5 py-1 text-[13px]";
-
-  const rows: Array<{ label: string; rs: string; ps: string; bold?: boolean }> = [
+  const rows: Array<{ label: string; rs: string; ps: string }> = [
     {
       label: "શેર ફાળો",
       rs: rupeesCell(receipt.shareContribution),
@@ -141,13 +133,193 @@ export function GujaratiReceipt({
     },
   ];
 
+  // Dedicated VERTICAL (portrait ~0.69 aspect ratio) layout for 4 receipts per A4 page.
+  // Matches one A4 quarter-slot (99mm x 142.5mm) almost 1:1 so fonts print HUGE and crisp!
+  if (quad) {
+    return (
+      <div
+        id={id}
+        className="receipt-sheet relative mx-auto flex flex-col justify-between border-[2px] border-black bg-white p-3 text-black print-avoid-break"
+        style={{ width: "380px", minHeight: "548px", maxWidth: "100%" }}
+      >
+        {!receipt.isApproved && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+          >
+            <span className="-rotate-[32deg] select-none whitespace-nowrap text-3xl font-extrabold tracking-widest text-red-500/20">
+              DRAFT - NOT APPROVED
+            </span>
+          </div>
+        )}
+
+        <div>
+          {/* Society Header */}
+          <div className="border-b-[2px] border-black pb-2 text-center">
+            <h2 className="text-[15.5px] font-bold leading-snug tracking-tight">
+              {settings.societyNameGu}
+            </h2>
+            <p className="mt-0.5 text-[10.5px] font-medium leading-snug">
+              {settings.addressGu}
+            </p>
+            <p className="mt-0.5 text-[10px] font-semibold leading-snug">
+              {settings.regNoGu}
+            </p>
+          </div>
+
+          {/* Stacked Vertical Meta Fields (Large & Clear for Reading + Pen Entry) */}
+          <div className="mt-2 space-y-1.5 border-b-[1.5px] border-black pb-2 text-[11px]">
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-1 items-baseline gap-1">
+                <span className="shrink-0 font-bold">પહોંચ નં.</span>
+                <span className="flex-1 border-b border-dotted border-black px-1 font-mono text-[10.5px] font-bold">
+                  {receipt.receiptNo}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="shrink-0 font-bold">તા.</span>
+                <span className="border-b border-dotted border-black px-1 font-semibold">
+                  {formatDateDDMMYYYY(receipt.receiptDate)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-baseline gap-1">
+                <span className="shrink-0 font-bold">સભ્યશ્રી</span>
+                <span className="truncate border-b border-dotted border-black px-1 font-bold text-[11.5px] flex-1">
+                  {receipt.ownerName}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-baseline gap-1">
+                <span className="font-bold">{blockMeta.unitLabelGu}</span>
+                <span className="border-b border-dotted border-black px-1.5 font-extrabold text-[12px]">
+                  {isShop
+                    ? receipt.unitNumber
+                    : `${blockMeta.shortCode}-${receipt.unitNumber}`}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="flex items-baseline gap-1">
+                <span className="shrink-0 font-bold">આપના તરફથી</span>
+                <span className="min-w-[68px] border-b border-dotted border-black px-1 text-center text-[11.5px] font-extrabold">
+                  ₹{receipt.totalAmount}.00
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 items-baseline gap-1">
+                <span className="shrink-0 font-bold">રોકડા/ચેક</span>
+                <span className="min-w-[40px] flex-1 truncate border-b border-dotted border-black px-1 text-[10px]">
+                  {paymentSummary || " "}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-baseline gap-1.5">
+              <span className="shrink-0 font-bold">બેંક</span>
+              <span className="flex-1 border-b border-dotted border-black px-1">
+                {bankName || " "}
+              </span>
+              <span className="shrink-0 font-bold">શાખા</span>
+              <span className="w-[72px] border-b border-dotted border-black px-1">
+                {branchName || " "}
+              </span>
+            </div>
+          </div>
+
+          {/* Particulars Table (Tall & Legible) */}
+          <table className="mt-2 w-full border-collapse border-[1.5px] border-black">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-black px-2 py-[5px] text-center text-[11.5px] font-bold">
+                  વિગત
+                </th>
+                <th className="w-[88px] border border-black px-1.5 py-[5px] text-center text-[11.5px] font-bold">
+                  રુ
+                </th>
+                <th className="w-[40px] border border-black px-1 py-[5px] text-center text-[11px] font-bold">
+                  પૈસા
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label}>
+                  <td className="border border-black px-2 py-[5px] text-[11.5px] font-medium">
+                    {r.label}
+                  </td>
+                  <td
+                    className={`border border-black px-1.5 py-[5px] text-right font-semibold tabular-nums ${
+                      r.rs.includes("/") || r.rs.includes("+")
+                        ? "text-[9.5px]"
+                        : "text-[12px]"
+                    }`}
+                  >
+                    {r.rs}
+                  </td>
+                  <td className="border border-black px-1 py-[5px] text-center text-[11px]">
+                    {r.ps}
+                  </td>
+                </tr>
+              ))}
+              <tr className="bg-slate-100 font-bold">
+                <td className="border border-black px-2 py-[6px] text-right text-[12.5px] font-extrabold">
+                  કુલ
+                </td>
+                <td className="border border-black px-1.5 py-[6px] text-right text-[13.5px] font-extrabold tabular-nums">
+                  ₹{receipt.totalAmount}
+                </td>
+                <td className="border border-black px-1 py-[6px] text-center text-[11.5px] font-bold">
+                  00
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          {receipt.remarks && (
+            <p className="mt-1.5 text-[10px] italic text-slate-900">
+              નોંધ: {receipt.remarks}
+            </p>
+          )}
+        </div>
+
+        {/* Bottom Signatures & Footer */}
+        <div className="mt-auto pt-4">
+          <div className="flex items-end justify-between gap-2 text-[10.5px]">
+            <div className="text-center">
+              <div className="border-t border-black px-2 pt-1 font-bold">
+                નાણાં આપનારની સહી
+              </div>
+            </div>
+            <div className="text-center">
+              <p className="font-bold">{settings.signatoryTitleGu}</p>
+              <p className="max-w-[165px] text-[9px] leading-tight">
+                {settings.societyNameGu}.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-2 border-t-[1.5px] border-black pt-1.5 text-center text-[9.5px] font-semibold">
+            {settings.footerNoteGu}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Standard Full (1 / Page) and Half-page Compact (2 / Page) layouts
+  const cellPad = compact
+    ? "px-2 py-0.5 text-[11px]"
+    : "px-2.5 py-1 text-[13px]";
+
   return (
     <div
       id={id}
       className={`receipt-sheet relative mx-auto w-full border-[2px] border-black bg-white text-black print-avoid-break ${
-        quad ? "p-2.5" : compact ? "p-3" : "p-5"
+        compact ? "p-3" : "p-5"
       }`}
-      style={{ maxWidth: compact || quad ? "100%" : "760px" }}
+      style={{ maxWidth: compact ? "100%" : "760px" }}
     >
       {/* Draft Watermark if not approved */}
       {!receipt.isApproved && (
@@ -164,26 +336,26 @@ export function GujaratiReceipt({
       {/* Header */}
       <div
         className={`border-b-[2px] border-black text-center ${
-          quad ? "pb-1" : compact ? "pb-1.5" : "pb-2.5"
+          compact ? "pb-1.5" : "pb-2.5"
         }`}
       >
         <h2
           className={`font-bold leading-snug tracking-tight ${
-            quad ? "text-[13px]" : compact ? "text-[16px]" : "text-[22px]"
+            compact ? "text-[16px]" : "text-[22px]"
           }`}
         >
           {settings.societyNameGu}
         </h2>
         <p
           className={`mt-0.5 leading-snug ${
-            quad ? "text-[9.5px]" : compact ? "text-[11px]" : "text-[13px]"
+            compact ? "text-[11px]" : "text-[13px]"
           }`}
         >
           {settings.addressGu}
         </p>
         <p
           className={`mt-0.5 font-medium leading-snug ${
-            quad ? "text-[9px]" : compact ? "text-[10.5px]" : "text-[12.5px]"
+            compact ? "text-[10.5px]" : "text-[12.5px]"
           }`}
         >
           {settings.regNoGu}
@@ -192,51 +364,35 @@ export function GujaratiReceipt({
 
       {/* Top Meta Grid */}
       <div
-        className={`border-b border-black ${
-          quad
-            ? "mt-1.5 space-y-1 pb-1.5 text-[9.5px]"
-            : compact
-            ? "mt-2 space-y-1.5 pb-2 text-[11px]"
-            : "mt-2 space-y-1.5 pb-3 text-[13px]"
+        className={`mt-2 space-y-1.5 border-b border-black ${
+          compact ? "pb-2 text-[11px]" : "pb-3 text-[13px]"
         }`}
       >
-        <div className={`flex items-baseline justify-between ${quad ? "gap-2" : "gap-4"}`}>
-          <div className="flex flex-1 items-baseline gap-1.5">
+        <div className="flex items-baseline justify-between gap-4">
+          <div className="flex flex-1 items-baseline gap-2">
             <span className="shrink-0 font-semibold">પહોંચ નં.</span>
-            <span
-              className={`${
-                quad ? "min-w-[60px] text-[9.5px]" : "min-w-[120px] text-[12px]"
-              } flex-1 border-b border-dotted border-black px-1 font-mono font-bold`}
-            >
+            <span className="min-w-[120px] flex-1 border-b border-dotted border-black px-1 font-mono text-[12px] font-bold">
               {receipt.receiptNo}
             </span>
           </div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-2">
             <span className="shrink-0 font-semibold">તા</span>
-            <span
-              className={`${
-                quad ? "min-w-[58px]" : "min-w-[100px]"
-              } border-b border-dotted border-black px-1 text-center font-medium`}
-            >
+            <span className="min-w-[100px] border-b border-dotted border-black px-1 text-center font-medium">
               {formatDateDDMMYYYY(receipt.receiptDate)}
             </span>
           </div>
         </div>
 
-        <div className={`flex flex-wrap items-baseline justify-between ${quad ? "gap-2" : "gap-4"}`}>
-          <div className={`flex ${quad ? "min-w-[120px]" : "min-w-[200px]"} flex-1 items-baseline gap-1.5`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div className="flex min-w-[200px] flex-1 items-baseline gap-2">
             <span className="shrink-0 font-semibold">સભ્યશ્રી</span>
             <span className="flex-1 border-b border-dotted border-black px-1 font-semibold">
               {receipt.ownerName}
             </span>
           </div>
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-2">
             <span className="shrink-0 font-semibold">{blockMeta.unitLabelGu}</span>
-            <span
-              className={`${
-                quad ? "min-w-[44px]" : "min-w-[80px]"
-              } border-b border-dotted border-black px-1 text-center font-bold`}
-            >
+            <span className="min-w-[80px] border-b border-dotted border-black px-1 text-center font-bold">
               {isShop
                 ? receipt.unitNumber
                 : `${blockMeta.shortCode}-${receipt.unitNumber}`}
@@ -244,32 +400,28 @@ export function GujaratiReceipt({
           </div>
         </div>
 
-        <div className={`flex flex-wrap items-baseline justify-between ${quad ? "gap-2" : "gap-4"}`}>
-          <div className="flex items-baseline gap-1.5">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div className="flex items-baseline gap-2">
             <span className="shrink-0 font-semibold">આપના તરફથી</span>
-            <span
-              className={`${
-                quad ? "min-w-[58px]" : "min-w-[110px]"
-              } border-b border-dotted border-black px-1 font-bold`}
-            >
+            <span className="min-w-[110px] border-b border-dotted border-black px-1 font-bold">
               ₹{receipt.totalAmount}.00
             </span>
           </div>
-          <div className={`flex ${quad ? "min-w-[100px]" : "min-w-[180px]"} flex-1 items-baseline gap-1.5`}>
+          <div className="flex min-w-[180px] flex-1 items-baseline gap-2">
             <span className="shrink-0 font-semibold">રોકડા / ચેક નં.</span>
-            <span className={`flex-1 border-b border-dotted border-black px-1 ${quad ? "text-[9px]" : "text-[12px]"}`}>
+            <span className="flex-1 border-b border-dotted border-black px-1 text-[12px]">
               {paymentSummary || " "}
             </span>
           </div>
         </div>
 
-        <div className={`flex flex-wrap items-baseline ${quad ? "gap-1.5" : "gap-2"}`}>
+        <div className="flex flex-wrap items-baseline gap-2">
           <span className="shrink-0 font-semibold">બેંકનું નામ.</span>
-          <span className={`${quad ? "min-w-[55px]" : "min-w-[110px]"} flex-1 border-b border-dotted border-black px-1`}>
+          <span className="min-w-[110px] flex-1 border-b border-dotted border-black px-1">
             {bankName || " "}
           </span>
           <span className="shrink-0 font-semibold">શાખા</span>
-          <span className={`${quad ? "min-w-[45px]" : "min-w-[90px]"} flex-1 border-b border-dotted border-black px-1`}>
+          <span className="min-w-[90px] flex-1 border-b border-dotted border-black px-1">
             {branchName || " "}
           </span>
           <span className="shrink-0">થી મળ્યા છે તે નીચે મુજબ જમા કર્યા છે.</span>
@@ -277,19 +429,19 @@ export function GujaratiReceipt({
       </div>
 
       {/* Particulars Table */}
-      <table className={`${quad ? "mt-1.5" : "mt-2"} w-full border-collapse border border-black`}>
+      <table className="mt-2 w-full border-collapse border border-black">
         <thead>
           <tr className="bg-slate-100">
             <th className={`border border-black text-center font-bold ${cellPad}`}>
               વિગત
             </th>
             <th
-              className={`${quad ? "w-[88px]" : "w-[160px]"} border border-black text-center font-bold ${cellPad}`}
+              className={`w-[160px] border border-black text-center font-bold ${cellPad}`}
             >
               રુ
             </th>
             <th
-              className={`${quad ? "w-[40px]" : "w-[60px]"} border border-black text-center font-bold ${cellPad}`}
+              className={`w-[60px] border border-black text-center font-bold ${cellPad}`}
             >
               પૈસા
             </th>
@@ -322,25 +474,29 @@ export function GujaratiReceipt({
       </table>
 
       {receipt.remarks && (
-        <p className={`mt-1.5 italic text-slate-800 ${compact ? "text-[10px]" : "text-[11.5px]"}`}>
+        <p
+          className={`mt-1.5 italic text-slate-800 ${
+            compact ? "text-[10px]" : "text-[11.5px]"
+          }`}
+        >
           નોંધ: {receipt.remarks}
         </p>
       )}
 
       {/* Signatures */}
       <div
-        className={`flex items-end justify-between gap-3 ${
-          quad ? "mt-3 text-[9.5px]" : compact ? "mt-5 text-[11px]" : "mt-8 text-[13px]"
+        className={`flex items-end justify-between gap-4 ${
+          compact ? "mt-5 text-[11px]" : "mt-8 text-[13px]"
         }`}
       >
         <div className="text-center">
-          <div className="border-t border-black px-3 pt-1 font-semibold">
+          <div className="border-t border-black px-4 pt-1 font-semibold">
             નાણાં આપનારની સહી
           </div>
         </div>
         <div className="text-center">
           <p className="font-bold">{settings.signatoryTitleGu}</p>
-          <p className={quad ? "text-[8.5px]" : compact ? "text-[10px]" : "text-[11.5px]"}>
+          <p className={compact ? "text-[10px]" : "text-[11.5px]"}>
             {settings.societyNameGu}.
           </p>
         </div>
@@ -348,8 +504,8 @@ export function GujaratiReceipt({
 
       {/* Footer Note */}
       <div
-        className={`border-t border-black pt-1 text-center font-medium ${
-          quad ? "mt-1.5 text-[8.5px]" : compact ? "mt-2 pt-1.5 text-[10px]" : "mt-2 pt-1.5 text-[11.5px]"
+        className={`mt-2 border-t border-black pt-1.5 text-center font-medium ${
+          compact ? "text-[10px]" : "text-[11.5px]"
         }`}
       >
         {settings.footerNoteGu}
