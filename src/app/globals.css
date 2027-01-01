@@ -1,0 +1,178 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 221 83% 38%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215.4 16.3% 44%;
+    --accent: 210 40% 94%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 25% 87%;
+    --input: 214.3 25% 85%;
+    --ring: 221 83% 38%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
+
+.font-gu {
+  font-family: var(--font-noto-gujarati), var(--font-inter), system-ui, sans-serif;
+}
+
+/* Crisp receipt table styling shared between screen preview & print */
+.receipt-sheet {
+  font-family: var(--font-noto-gujarati), var(--font-inter), system-ui, sans-serif;
+  color: #000000;
+  background: #ffffff;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.receipt-sheet table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.receipt-sheet th,
+.receipt-sheet td {
+  border: 1px solid #000000;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page-break {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-page-break:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Full-width, all-columns register print layout (A4 landscape, zero cutoff) */
+  .register-print-page {
+    page: register-landscape;
+  }
+
+  .register-print-card {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  .register-print-scroll {
+    overflow: visible !important;
+  }
+
+  .register-print-table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+    table-layout: auto !important;
+    font-size: 9.5px !important;
+  }
+
+  .register-print-table th,
+  .register-print-table td {
+    border: 1px solid #334155 !important;
+    padding: 3px 5px !important;
+    white-space: nowrap !important;
+    background-image: none !important;
+  }
+
+  .register-print-table thead th {
+    background: #e2e8f0 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  .register-print-table tfoot td {
+    background: #f1f5f9 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+  }
+
+  .register-print-table input,
+  .register-print-table button {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    height: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    color: #000000 !important;
+    font-size: 9.5px !important;
+    font-weight: inherit !important;
+  }
+
+  .register-print-table button svg {
+    display: none !important;
+  }
+}
+
+@page register-landscape {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
+/* Hide number input spinners for clean spreadsheet entry */
+input[type="number"].no-spinner::-webkit-inner-spin-button,
+input[type="number"].no-spinner::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"].no-spinner {
+  -moz-appearance: textfield;
+}

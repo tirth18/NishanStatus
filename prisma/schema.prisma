@@ -1,0 +1,195 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum BlockType {
+  BLOCK_A
+  BLOCK_B
+  BLOCK_C
+  SHOP_NISHAN
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+}
+
+enum BillStatus {
+  INCOMPLETE
+  READY
+  APPROVED
+}
+
+enum PaymentMode {
+  UPI
+  CASH
+  CHEQUE
+}
+
+model SocietySettings {
+  id                  Int      @id @default(1)
+  societyNameGu       String   @default("નિશાન સ્ટેટસ (રાણીપ) સર્વીસ કો.ઓ.હા.સો.લી")
+  addressGu           String   @default("નિશાન સ્ટેટસ,આનંદ પાર્ટી પ્લોટ પાસે,ન્યુ રાણીપ,અમદાવાદ.")
+  regNoGu             String   @default("રજી. નં નઘણ/એ.એચ.એમ/સા(હા) ૭૨૮૬ સને ૨૦૧૨")
+  footerNoteGu        String   @default("ચેક સ્વીકારેલ નાણાં જમા થશે તે શરતે પહોંચ આપેલ")
+  signatoryTitleGu    String   @default("ચેરમેન/સેક્રેટરી")
+  defaultWaterRate    Int      @default(15)
+  receiptPrefixFormat String   @default("MMYYYY")
+  updatedAt           DateTime @updatedAt
+}
+
+model Unit {
+  id                 String        @id @default(cuid())
+  block              BlockType
+  srNo               Int
+  unitNumber         String
+  ownerName          String
+  phone              String?
+  hasWaterMeter      Boolean       @default(true)
+  defaultMaintenance Int
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  meters             WaterMeter[]
+  bills              MonthlyBill[]
+
+  @@unique([block, unitNumber])
+  @@index([block, srNo])
+}
+
+model WaterMeter {
+  id         String         @id @default(cuid())
+  unitId     String
+  unit       Unit           @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  meterLabel String         @default("Meter 1")
+  sortOrder  Int            @default(1)
+  readings   MeterReading[]
+
+  @@unique([unitId, sortOrder])
+}
+
+model BillingCycle {
+  id          String          @id @default(cuid())
+  year        Int
+  month       Int
+  label       String          @unique
+  monthCodeGu String
+  billingDate DateTime
+  waterRate   Int             @default(15)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  approvals   BlockApproval[]
+  bills       MonthlyBill[]
+
+  @@unique([year, month])
+}
+
+model BlockApproval {
+  id                 String         @id @default(cuid())
+  cycleId            String
+  cycle              BillingCycle   @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  block              BlockType
+  status             ApprovalStatus @default(DRAFT)
+  approvedAt         DateTime?
+  approvedBy         String?
+  notes              String?
+  receiptBatchPrefix String?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([cycleId, block])
+}
+
+model MonthlyBill {
+  id                 String          @id @default(cuid())
+  cycleId            String
+  cycle              BillingCycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  unitId             String
+  unit               Unit            @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  maintenanceAmount  Int
+  shareContribution  Int             @default(0)
+  transferFee        Int             @default(0)
+  meterServiceCharge Int             @default(0)
+  penalty            Int             @default(0)
+  shareTransferFee   Int             @default(0)
+  otherCharge        Int             @default(0)
+  totalWaterUnits    Int             @default(0)
+  waterAmount        Int             @default(0)
+  totalAmount        Int             @default(0)
+  remarks            String?
+  reviewFlag         Boolean         @default(false)
+  status             BillStatus      @default(INCOMPLETE)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  readings           MeterReading[]
+  payments           Payment[]
+  receipt            InvoiceReceipt?
+
+  @@unique([cycleId, unitId])
+  @@index([cycleId])
+}
+
+model MeterReading {
+  id              String      @id @default(cuid())
+  billId          String
+  bill            MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  meterId         String
+  meter           WaterMeter  @relation(fields: [meterId], references: [id], onDelete: Cascade)
+  previousReading Int
+  currentReading  Int?
+  isMeterReset    Boolean     @default(false)
+  unitsUsed       Int?
+  rate            Int
+  amount          Int         @default(0)
+
+  @@unique([billId, meterId])
+}
+
+model Payment {
+  id          String      @id @default(cuid())
+  billId      String
+  bill        MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  mode        PaymentMode
+  amount      Int
+  paidDate    DateTime?
+  chequeNo    String?
+  bankName    String?
+  branchName  String?
+  referenceNo String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([billId])
+}
+
+model InvoiceReceipt {
+  id           String      @id @default(cuid())
+  billId       String      @unique
+  bill         MonthlyBill @relation(fields: [billId], references: [id], onDelete: Cascade)
+  receiptNo    String      @unique
+  receiptDate  DateTime
+  monthLabelGu String
+  snapshotJson Json
+  generatedAt  DateTime    @default(now())
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  action      String
+  entityType  String
+  entityId    String?
+  cycleId     String?
+  block       BlockType?
+  actorEmail  String
+  detailsJson Json?
+  createdAt   DateTime   @default(now())
+
+  @@index([createdAt])
+}
