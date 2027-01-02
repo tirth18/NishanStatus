@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { downloadCycleCsv, downloadCycleExcel } from "@/lib/csv-export";
 import { useBillingStore } from "./billing-store-provider";
+import { CycleSelector } from "./cycle-selector";
 import { PdfReadingUploadModal } from "./pdf-reading-upload-modal";
 import {
   APPROVAL_STATUS_META,
@@ -335,6 +336,13 @@ export function BillingGridClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <CycleSelector
+            id="billing-cycle-select"
+            activeCycleId={cycle.id}
+            onSelectCycle={(cycleId) =>
+              router.push(`/billing/${cycleId}/${block}`)
+            }
+          />
           {!isShop && !isLocked && (
             <Button
               variant="outline"
