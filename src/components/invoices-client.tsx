@@ -6,7 +6,6 @@ import type { ApprovalStatus, BlockType, ReceiptViewDTO, SocietySettingsDTO } fr
 import { buildPdfEmbeddedPayload } from "@/lib/local-store";
 import { useBillingStore } from "./billing-store-provider";
 import {
-  Calendar,
   Download,
   Eye,
   Loader2,
@@ -14,6 +13,7 @@ import {
   Printer,
   Search,
 } from "lucide-react";
+import { CycleSelector } from "./cycle-selector";
 import {
   APPROVAL_STATUS_META,
   BLOCK_META,
@@ -152,20 +152,10 @@ export function InvoicesClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
-              <Calendar className="h-4 w-4 text-slate-500" />
-              <select
-                value={activeCycle.id}
-                onChange={(e) => router.push(`/invoices/${e.target.value}`)}
-                className="bg-transparent text-sm font-semibold text-slate-900 outline-none"
-              >
-                {cycles.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CycleSelector
+              activeCycleId={activeCycle.id}
+              onSelectCycle={(cycleId) => router.push(`/invoices/${cycleId}`)}
+            />
 
             <div className="flex rounded-md border border-slate-300 bg-white p-0.5 text-xs">
               <button

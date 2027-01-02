@@ -19,6 +19,7 @@ import {
   createCycleInDb,
   createUnitInDb,
   loadDatabaseFromStorage,
+  repairZeroMaintenanceInDb,
   saveDatabaseToStorage,
   unlockBlockInDb,
   updateBillInDb,
@@ -35,6 +36,7 @@ interface BillingStoreContextValue {
     cycleId?: string;
     error?: string;
   };
+  ensureCycle: (input: { year: number; month: number }) => string;
   updateBill: (
     billId: string,
     patch: {
@@ -159,6 +161,24 @@ export function BillingStoreProvider({
         commit(res.db);
         return { ok: true, cycleId: res.cycle.id };
       },
+      ensureCycle: ({ year, month }) => {
+        const existing = dbRef.current.cycles.find(
+          (c) => c.year === year && c.month === month
+        );
+        if (existing) {
+          const repaired = repairZeroMaintenanceInDb(dbRef.current);
+          if (repaired.changed) commit(repaired.db);
+          return existing.id;
+        }
+        const res = createCycleInDb(dbRef.current, {
+          year,
+          month,
+          waterRate: dbRef.current.settings.defaultWaterRate,
+        });
+        const repaired = repairZeroMaintenanceInDb(res.db);
+        commit(repaired.db);
+        return res.cycle.id;
+      },
       updateBill: (billId, patch) => {
         const res = updateBillInDb(dbRef.current, billId, patch);
         if (res.error) return { ok: false, error: res.error };
@@ -216,7 +236,8 @@ export function BillingStoreProvider({
         ) {
           return { ok: false, error: "Invalid backup JSON file format." };
         }
-        commit(backup);
+        const repaired = repairZeroMaintenanceInDb(backup);
+        commit(repaired.db);
         return { ok: true };
       },
       clearBillingData: () => {

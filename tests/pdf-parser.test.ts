@@ -12,6 +12,7 @@ import {
   computeBlockBillingData,
   computeCycleReceiptsData,
   createCycleInDb,
+  repairZeroMaintenanceInDb,
   updateBillInDb,
 } from "../src/lib/local-store";
 import {
@@ -208,5 +209,69 @@ describe("PDF Previous Reading Embed & Parser (No-Database Carry Forward)", () =
     expect(r502.readings[0].currentReading).toBe(1580);
     expect(r502.readings[1].currentReading).toBe(880);
     expect(r502.totalWaterUnits).toBe(25 + 17);
+  });
+
+  it("carries forward fixed maintenance amounts across Jan-Dec 2027 (even if prior month had ₹0 advance override)", () => {
+    let db = createSeedDatabase();
+    // Create Jan-27 through Dec-27 sequentially
+    for (let m = 1; m <= 12; m++) {
+      const created = createCycleInDb(db, { year: 2027, month: m, waterRate: 15 });
+      expect(created.error).toBeUndefined();
+      db = created.db;
+    }
+
+    const janBlockA = computeBlockBillingData(db, "cycle-2027-01", "BLOCK_A")!;
+    const janBlockB = computeBlockBillingData(db, "cycle-2027-01", "BLOCK_B")!;
+    const janBlockC = computeBlockBillingData(db, "cycle-2027-01", "BLOCK_C")!;
+    const janShops = computeBlockBillingData(db, "cycle-2027-01", "SHOP_NISHAN")!;
+    const dec27BlockA = computeBlockBillingData(db, "cycle-2027-12", "BLOCK_A")!;
+    const dec27Shops = computeBlockBillingData(db, "cycle-2027-12", "SHOP_NISHAN")!;
+
+    const sumMaint = (rows: Array<{ maintenanceAmount: number }>) =>
+      rows.reduce((s, r) => s + r.maintenanceAmount, 0);
+
+    expect(sumMaint(janBlockA.rows)).toBe(14200);
+    expect(sumMaint(janBlockB.rows)).toBe(15800);
+    expect(sumMaint(janBlockC.rows)).toBe(21400);
+    expect(sumMaint(janShops.rows)).toBe(14400);
+    expect(sumMaint(dec27BlockA.rows)).toBe(14200);
+    expect(sumMaint(dec27Shops.rows)).toBe(14400);
+
+    // Every single 2027 unit keeps its positive fixed maintenance (none dropped to ₹0)
+    expect(janBlockC.rows.find((r) => r.unitNumber === "402")?.maintenanceAmount).toBe(800);
+  });
+
+  it("repairs existing January-27 and February-27 bills that were saved with ₹0 maintenance without touching December-26", () => {
+    let db = createSeedDatabase();
+    db = createCycleInDb(db, { year: 2027, month: 1, waterRate: 15 }).db;
+    db = createCycleInDb(db, { year: 2027, month: 2, waterRate: 15 }).db;
+
+    // Simulate corrupted ₹0 maintenance saved in localStorage for Jan/Feb-27 AND unit defaults
+    const brokenDb = {
+      ...db,
+      units: db.units.map((u) => ({ ...u, defaultMaintenance: 0 })),
+      bills: db.bills.map((b) =>
+        b.cycleId === "cycle-2027-01" || b.cycleId === "cycle-2027-02"
+          ? { ...b, maintenanceAmount: 0, totalAmount: b.waterAmount }
+          : b
+      ),
+    };
+
+    const repaired = repairZeroMaintenanceInDb(brokenDb);
+    expect(repaired.changed).toBe(true);
+
+    const janMaint = repaired.db.bills
+      .filter((b) => b.cycleId === "cycle-2027-01")
+      .reduce((s, b) => s + b.maintenanceAmount, 0);
+    const febMaint = repaired.db.bills
+      .filter((b) => b.cycleId === "cycle-2027-02")
+      .reduce((s, b) => s + b.maintenanceAmount, 0);
+    expect(janMaint).toBe(65800);
+    expect(febMaint).toBe(65800);
+
+    // December-26 stays completely untouched
+    const decOrig = db.bills.filter((b) => b.cycleId === "cycle-2026-12");
+    const decAfter = repaired.db.bills.filter((b) => b.cycleId === "cycle-2026-12");
+    expect(decAfter).toEqual(decOrig);
   });
 });

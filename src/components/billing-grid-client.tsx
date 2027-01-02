@@ -56,6 +56,7 @@ interface BillingGridClientProps {
     notes: string | null;
   };
   initialRows: BillingGridRowDTO[];
+  initialEditMode?: boolean;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -65,10 +66,12 @@ export function BillingGridClient({
   block,
   approval,
   initialRows,
+  initialEditMode = false,
 }: BillingGridClientProps) {
   const router = useRouter();
   const { db, updateBill } = useBillingStore();
   const [rows, setRows] = React.useState<BillingGridRowDTO[]>(initialRows);
+  const [editMode, setEditMode] = React.useState(initialEditMode);
   const [saveStates, setSaveStates] = React.useState<Record<string, SaveState>>({});
   const [saveErrors, setSaveErrors] = React.useState<Record<string, string>>({});
   const [editingPrevIds, setEditingPrevIds] = React.useState<Set<string>>(new Set());
@@ -82,7 +85,8 @@ export function BillingGridClient({
   const readingInputRefs = React.useRef<Array<HTMLInputElement | null>>([]);
   const rowsRef = React.useRef<BillingGridRowDTO[]>(initialRows);
 
-  const isLocked = approval.status === "APPROVED";
+  const isApproved = approval.status === "APPROVED";
+  const isLocked = isApproved && !editMode;
   const meta = BLOCK_META[block];
   const isShop = !meta.hasWaterMeter;
 
@@ -95,7 +99,8 @@ export function BillingGridClient({
     setSaveStates({});
     setSaveErrors({});
     setPdfBanner(null);
-  }, [block, cycle.id]);
+    setEditMode(initialEditMode);
+  }, [block, cycle.id, initialEditMode]);
 
   // Flatten meter ref indexing for Enter / ArrowDown navigation
   const meterFocusIndexMap = React.useMemo(() => {
@@ -174,7 +179,7 @@ export function BillingGridClient({
         })),
         fees: draft,
         payments: draft.payments.map((p) => ({ mode: p.mode, amount: p.amount })),
-        isApproved: isLocked,
+        isApproved,
       });
 
       const nextRow: BillingGridRowDTO = {
@@ -379,25 +384,55 @@ export function BillingGridClient({
         </div>
       )}
 
-      {/* Locked Warning */}
-      {isLocked && (
-        <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+      {/* Approved Banner with direct Edit Data toggle */}
+      {isApproved && (
+        <div
+          className={`no-print flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-xs ${
+            editMode
+              ? "border-blue-300 bg-blue-50 text-blue-950"
+              : "border-emerald-300 bg-emerald-50 text-emerald-900"
+          }`}
+        >
           <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-emerald-700" />
+            {editMode ? (
+              <Edit3 className="h-4 w-4 text-blue-700" />
+            ) : (
+              <Lock className="h-4 w-4 text-emerald-700" />
+            )}
             <span>
-              <strong>Block Approved & Locked</strong>
-              {approval.approvedBy ? ` by ${approval.approvedBy}` : ""}
-              {approval.approvedAt
-                ? ` on ${formatDateDDMMYYYY(approval.approvedAt)}`
-                : ""}
-              . Invoices are generated and frozen.
+              {editMode ? (
+                <>
+                  <strong>Editing Approved Data</strong> — changes auto-save immediately and update receipts directly (keeps Approved status & receipt numbers).
+                </>
+              ) : (
+                <>
+                  <strong>Block Approved</strong>
+                  {approval.approvedBy ? ` by ${approval.approvedBy}` : ""}
+                  {approval.approvedAt
+                    ? ` on ${formatDateDDMMYYYY(approval.approvedAt)}`
+                    : ""}
+                  . Click <strong>Edit Data</strong> anytime to make changes.
+                </>
+              )}
             </span>
           </div>
-          <Link href={`/approvals?cycleId=${cycle.id}`}>
-            <Button variant="outline" size="sm">
-              Manage Lock / Reopen
-            </Button>
-          </Link>
+          <Button
+            variant={editMode ? "success" : "outline"}
+            size="sm"
+            onClick={() => setEditMode((v) => !v)}
+          >
+            {editMode ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                Done Editing
+              </>
+            ) : (
+              <>
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit Data
+              </>
+            )}
+          </Button>
         </div>
       )}
 

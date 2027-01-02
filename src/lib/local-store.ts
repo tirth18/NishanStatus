@@ -30,6 +30,96 @@ import {
 
 export const LOCAL_STORAGE_KEY = "nishan_billing_db_v2";
 
+function getOfficialMaintenanceMap(): Map<string, number> {
+  const seed = createCleanDatabase();
+  return new Map(
+    seed.units.map((u) => [
+      `${u.block}::${u.unitNumber.trim().toUpperCase()}`,
+      u.defaultMaintenance,
+    ])
+  );
+}
+
+/**
+ * Automatically ensures fixed maintenance amounts are never accidentally ₹0:
+ *  - Repairs any unit missing defaultMaintenance using official Nishan Status values.
+ *  - For unapproved 2027+ cycles, fills any bill with maintenanceAmount === 0 (and no
+ *    advance/exemption remark) using the latest prior month's positive maintenance,
+ *    unit defaultMaintenance, or official Nishan Status maintenance.
+ *  - NEVER modifies approved blocks or December-26 readings/amounts/approvals.
+ */
+export function repairZeroMaintenanceInDb(db: BillingDatabase): {
+  db: BillingDatabase;
+  changed: boolean;
+} {
+  const officialMap = getOfficialMaintenanceMap();
+  let changed = false;
+
+  const fixedUnits = db.units.map((u) => {
+    if (u.defaultMaintenance > 0) return u;
+    const official =
+      officialMap.get(`${u.block}::${u.unitNumber.trim().toUpperCase()}`) ?? 0;
+    if (official > 0) {
+      changed = true;
+      return { ...u, defaultMaintenance: official };
+    }
+    return u;
+  });
+
+  const unitMap = new Map(fixedUnits.map((u) => [u.id, u]));
+  const approvedSet = new Set(
+    db.approvals
+      .filter((a) => a.status === "APPROVED")
+      .map((a) => `${a.cycleId}::${a.block}`)
+  );
+
+  // Build fallback positive maintenance from latest cycle <= 2026-12 (e.g., December-26)
+  const dec26First = [...db.cycles]
+    .filter((c) => c.year <= 2026)
+    .sort((a, b) => (a.year !== b.year ? b.year - a.year : b.month - a.month))[0];
+  const priorMaintByUnit = new Map<string, number>();
+  if (dec26First) {
+    for (const b of db.bills) {
+      if (b.cycleId === dec26First.id && b.maintenanceAmount > 0) {
+        priorMaintByUnit.set(b.unitId, b.maintenanceAmount);
+      }
+    }
+  }
+
+  const cycleById = new Map(db.cycles.map((c) => [c.id, c]));
+
+  const fixedBills = db.bills.map((b) => {
+    const cycle = cycleById.get(b.cycleId);
+    if (!cycle || cycle.year < 2027) return b;
+    const unit = unitMap.get(b.unitId);
+    if (!unit) return b;
+    if (approvedSet.has(`${b.cycleId}::${unit.block}`)) return b;
+    if (b.maintenanceAmount > 0) return b;
+    if (b.remarks && b.remarks.trim().length > 0) return b;
+
+    const official =
+      officialMap.get(`${unit.block}::${unit.unitNumber.trim().toUpperCase()}`) ?? 0;
+    const targetMaint =
+      priorMaintByUnit.get(unit.id) ??
+      (unit.defaultMaintenance > 0 ? unit.defaultMaintenance : official);
+
+    if (targetMaint <= 0) return b;
+    changed = true;
+    const otherFees = sumOtherFees(b);
+    return {
+      ...b,
+      maintenanceAmount: targetMaint,
+      totalAmount: b.waterAmount + targetMaint + otherFees,
+    };
+  });
+
+  if (!changed) return { db, changed: false };
+  return {
+    db: { ...db, units: fixedUnits, bills: fixedBills },
+    changed: true,
+  };
+}
+
 function uid(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -56,7 +146,18 @@ export function loadDatabaseFromStorage(): BillingDatabase {
       Array.isArray(parsed.cycles) &&
       Array.isArray(parsed.bills)
     ) {
-      return parsed as BillingDatabase;
+      const repaired = repairZeroMaintenanceInDb(parsed as BillingDatabase);
+      if (repaired.changed) {
+        try {
+          window.localStorage.setItem(
+            LOCAL_STORAGE_KEY,
+            JSON.stringify(repaired.db)
+          );
+        } catch {
+          // ignore quota error
+        }
+      }
+      return repaired.db;
     }
   } catch {
     // Fallback to clean state if storage is corrupted or blocked
@@ -301,8 +402,8 @@ export function computeCycleDashboardData(db: BillingDatabase, cycleId: string) 
       status: summaries.every((s) => s.status === "APPROVED")
         ? "APPROVED"
         : summaries.some((s) => s.status === "PENDING_REVIEW")
-        ? "PENDING_REVIEW"
-        : "DRAFT",
+          ? "PENDING_REVIEW"
+          : "DRAFT",
       approvedAt: null,
       approvedBy: null,
       notes: null,
@@ -599,9 +700,9 @@ export function computeApprovalsData(db: BillingDatabase, cycleId: string) {
     );
     const priorBills = priorCycle
       ? db.bills.filter(
-          (b) =>
-            b.cycleId === priorCycle.id && unitMap.get(b.unitId)?.block === block
-        )
+        (b) =>
+          b.cycleId === priorCycle.id && unitMap.get(b.unitId)?.block === block
+      )
       : [];
 
     let enteredReadings = 0;
@@ -695,7 +796,7 @@ export function computeApprovalsData(db: BillingDatabase, cycleId: string) {
 
 export function createCycleInDb(
   db: BillingDatabase,
-  input: { year: number; month: number; waterRate: number }
+  input: { year: number; month: number; waterRate: number; zeroAmounts?: boolean }
 ): { db: BillingDatabase; cycle: BillingCycleRecord; error?: string } {
   const existing = db.cycles.find(
     (c) => c.year === input.year && c.month === input.month
@@ -733,10 +834,15 @@ export function createCycleInDb(
   const latestPrior = priorCycles[0] ?? null;
 
   const priorClosingByMeterId = new Map<string, number>();
+  const priorMaintByUnitId = new Map<string, number>();
   if (latestPrior) {
-    const priorBillIds = new Set(
-      db.bills.filter((b) => b.cycleId === latestPrior.id).map((b) => b.id)
-    );
+    const priorBills = db.bills.filter((b) => b.cycleId === latestPrior.id);
+    const priorBillIds = new Set(priorBills.map((b) => b.id));
+    for (const pb of priorBills) {
+      if (pb.maintenanceAmount > 0) {
+        priorMaintByUnitId.set(pb.unitId, pb.maintenanceAmount);
+      }
+    }
     for (const r of db.readings) {
       if (priorBillIds.has(r.billId)) {
         priorClosingByMeterId.set(
@@ -768,11 +874,14 @@ export function createCycleInDb(
 
   for (const unit of db.units.filter((u) => u.isActive)) {
     const billId = uid("bill");
+    // Carry forward fixed maintenance from previous month (fallback to unit defaultMaintenance)
+    const fixedMaint = priorMaintByUnitId.get(unit.id) ?? unit.defaultMaintenance;
+    const initialMaint = input.zeroAmounts ? 0 : unit.defaultMaintenance;
     newBills.push({
       id: billId,
       cycleId,
       unitId: unit.id,
-      maintenanceAmount: unit.defaultMaintenance,
+      maintenanceAmount: fixedMaint,
       shareContribution: 0,
       transferFee: 0,
       meterServiceCharge: 0,
@@ -781,7 +890,7 @@ export function createCycleInDb(
       otherCharge: 0,
       totalWaterUnits: 0,
       waterAmount: 0,
-      totalAmount: unit.defaultMaintenance,
+      totalAmount: fixedMaint,
       remarks: null,
       reviewFlag: false,
       status: unit.hasWaterMeter ? "INCOMPLETE" : "READY",
@@ -858,12 +967,7 @@ export function updateBillInDb(
   const approval = db.approvals.find(
     (a) => a.cycleId === bill.cycleId && a.block === unit.block
   );
-  if (approval?.status === "APPROVED") {
-    return {
-      db,
-      error: "This block is approved and locked. Unlock it from Approvals first.",
-    };
-  }
+  const keepApproved = approval?.status === "APPROVED";
 
   const patchReadingMap = new Map(patch.readings.map((r) => [r.readingId, r]));
   const existingReadings = db.readings.filter((r) => r.billId === billId);
@@ -888,7 +992,7 @@ export function updateBillInDb(
     }),
     fees: patch,
     payments: patch.payments.map((p) => ({ mode: p.mode, amount: p.amount })),
-    isApproved: false,
+    isApproved: keepApproved,
   });
 
   const updatedReadings = db.readings.map((r) => {
@@ -910,22 +1014,22 @@ export function updateBillInDb(
     b.id !== billId
       ? b
       : {
-          ...b,
-          maintenanceAmount: Math.max(0, Math.round(patch.maintenanceAmount)),
-          shareContribution: Math.max(0, Math.round(patch.shareContribution)),
-          transferFee: Math.max(0, Math.round(patch.transferFee)),
-          meterServiceCharge: Math.max(0, Math.round(patch.meterServiceCharge)),
-          penalty: Math.max(0, Math.round(patch.penalty)),
-          shareTransferFee: Math.max(0, Math.round(patch.shareTransferFee)),
-          otherCharge: Math.max(0, Math.round(patch.otherCharge)),
-          totalWaterUnits: calc.totalWaterUnits,
-          waterAmount: calc.waterAmount,
-          totalAmount: calc.totalAmount,
-          remarks: patch.remarks?.trim() || null,
-          reviewFlag: patch.reviewFlag,
-          status: calc.status,
-          updatedAt: new Date().toISOString(),
-        }
+        ...b,
+        maintenanceAmount: Math.max(0, Math.round(patch.maintenanceAmount)),
+        shareContribution: Math.max(0, Math.round(patch.shareContribution)),
+        transferFee: Math.max(0, Math.round(patch.transferFee)),
+        meterServiceCharge: Math.max(0, Math.round(patch.meterServiceCharge)),
+        penalty: Math.max(0, Math.round(patch.penalty)),
+        shareTransferFee: Math.max(0, Math.round(patch.shareTransferFee)),
+        otherCharge: Math.max(0, Math.round(patch.otherCharge)),
+        totalWaterUnits: calc.totalWaterUnits,
+        waterAmount: calc.waterAmount,
+        totalAmount: calc.totalAmount,
+        remarks: patch.remarks?.trim() || null,
+        reviewFlag: patch.reviewFlag,
+        status: calc.status,
+        updatedAt: new Date().toISOString(),
+      }
   );
 
   const otherPayments = db.payments.filter((p) => p.billId !== billId);

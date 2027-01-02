@@ -7,7 +7,6 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  Calendar,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -18,6 +17,7 @@ import {
   Printer,
   Wallet,
 } from "lucide-react";
+import { CycleSelector } from "./cycle-selector";
 import type { BlockSummaryRow, AlertItem } from "@/lib/types";
 import {
   APPROVAL_STATUS_META,
@@ -137,24 +137,10 @@ export function DashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
-            <Calendar className="h-4 w-4 text-slate-500" />
-            <label htmlFor="cycle-select" className="sr-only">
-              Select Billing Cycle
-            </label>
-            <select
-              id="cycle-select"
-              value={activeCycle.id}
-              onChange={(e) => router.push(`/?cycleId=${e.target.value}`)}
-              className="bg-transparent text-sm font-semibold text-slate-900 outline-none"
-            >
-              {cycles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CycleSelector
+            activeCycleId={activeCycle.id}
+            onSelectCycle={(cycleId) => router.push(`/?cycleId=${cycleId}`)}
+          />
 
           <Button variant="outline" onClick={() => setPdfModalOpen(true)}>
             <FileUp className="h-4 w-4 text-blue-800" />

@@ -9,15 +9,15 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
-  Calendar,
   CheckCircle2,
+  Edit3,
   Loader2,
   Lock,
   Printer,
   ShieldAlert,
   TrendingUp,
-  Unlock,
 } from "lucide-react";
+import { CycleSelector } from "./cycle-selector";
 import { APPROVAL_STATUS_META, BLOCK_META } from "@/lib/constants";
 import { formatDateDDMMYYYY, formatINR } from "@/lib/format";
 import { Badge } from "./ui/badge";
@@ -60,17 +60,12 @@ export function ApprovalsClient({
   blocks,
 }: ApprovalsClientProps) {
   const router = useRouter();
-  const { approveBlocks, unlockBlock } = useBillingStore();
+  const { approveBlocks } = useBillingStore();
   const [approveModalBlock, setApproveModalBlock] = React.useState<ApprovalBlockCardData | null>(null);
   const [skipMissing, setSkipMissing] = React.useState(false);
   const [approveNotes, setApproveNotes] = React.useState("");
   const [approveError, setApproveError] = React.useState<string | null>(null);
   const [approving, setApproving] = React.useState(false);
-
-  const [unlockModalBlock, setUnlockModalBlock] = React.useState<ApprovalBlockCardData | null>(null);
-  const [unlockReason, setUnlockReason] = React.useState("");
-  const [unlockError, setUnlockError] = React.useState<string | null>(null);
-  const [unlocking, setUnlocking] = React.useState(false);
 
   const [batchApproving, setBatchApproving] = React.useState(false);
   const [batchMessage, setBatchMessage] = React.useState<string | null>(null);
@@ -126,20 +121,6 @@ export function ApprovalsClient({
     }
   }
 
-  async function handleConfirmUnlock() {
-    if (!unlockModalBlock) return;
-    setUnlockError(null);
-    setUnlocking(true);
-    unlockBlock({
-      cycleId: activeCycle.id,
-      block: unlockModalBlock.block,
-      reason: unlockReason.trim(),
-    });
-    setUnlocking(false);
-    setUnlockModalBlock(null);
-    setUnlockReason("");
-  }
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -154,20 +135,12 @@ export function ApprovalsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-1.5">
-            <Calendar className="h-4 w-4 text-slate-500" />
-            <select
-              value={activeCycle.id}
-              onChange={(e) => router.push(`/approvals?cycleId=${e.target.value}`)}
-              className="bg-transparent text-sm font-semibold text-slate-900 outline-none"
-            >
-              {cycles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <CycleSelector
+            activeCycleId={activeCycle.id}
+            onSelectCycle={(cycleId) =>
+              router.push(`/approvals?cycleId=${cycleId}`)
+            }
+          />
 
           {readyDraftBlocks.length > 0 && (
             <Button
@@ -360,28 +333,21 @@ export function ApprovalsClient({
                     </Button>
                   </Link>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link href={`/invoices/${activeCycle.id}?block=${b.block}`}>
+                      <Button variant="outline" size="sm">
+                        <Printer className="h-3.5 w-3.5" />
+                        Receipts
+                      </Button>
+                    </Link>
+
                     {isApproved ? (
-                      <>
-                        <Link href={`/invoices/${activeCycle.id}?block=${b.block}`}>
-                          <Button variant="outline" size="sm">
-                            <Printer className="h-3.5 w-3.5" />
-                            Receipts
-                          </Button>
-                        </Link>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setUnlockError(null);
-                            setUnlockReason("");
-                            setUnlockModalBlock(b);
-                          }}
-                        >
-                          <Unlock className="h-3.5 w-3.5" />
-                          Unlock / Reopen
+                      <Link href={`/billing/${activeCycle.id}/${b.block}?edit=1`}>
+                        <Button variant="outline" size="sm">
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Edit Data
                         </Button>
-                      </>
+                      </Link>
                     ) : (
                       <Button
                         size="sm"
@@ -475,61 +441,6 @@ export function ApprovalsClient({
                   </>
                 ) : (
                   "Confirm & Lock Block"
-                )}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Unlock Modal */}
-      <Modal
-        open={Boolean(unlockModalBlock)}
-        onClose={() => setUnlockModalBlock(null)}
-        title={
-          unlockModalBlock
-            ? `Unlock ${BLOCK_META[unlockModalBlock.block].labelEn} for Editing`
-            : ""
-        }
-        description="This action will be logged in the Audit Log. Re-approve after making corrections to refresh frozen receipt snapshots."
-      >
-        {unlockModalBlock && (
-          <div className="space-y-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Reason for reopening <span className="text-red-600">*</span>
-              </label>
-              <textarea
-                rows={3}
-                value={unlockReason}
-                onChange={(e) => setUnlockReason(e.target.value)}
-                placeholder="e.g., Correcting meter reading typo for flat 302."
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-600"
-              />
-            </div>
-
-            {unlockError && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {unlockError}
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setUnlockModalBlock(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={handleConfirmUnlock}
-                disabled={unlocking || unlockReason.trim().length < 3}
-              >
-                {unlocking ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Unlocking...
-                  </>
-                ) : (
-                  "Unlock Block"
                 )}
               </Button>
             </div>
