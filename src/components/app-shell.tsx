@@ -235,10 +235,14 @@ export function AppShell({ children, activeCycleId }: AppShellProps) {
       </aside>
 
       {/* Main Content */}
-      <main className="lg:pl-64 print:pl-0">
-        <div className="mx-auto max-w-[1440px] p-4 md:p-6 print:max-w-none print:p-0">
+      <main className="flex min-h-screen flex-col lg:pl-64 print:min-h-0 print:pl-0">
+        <div className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-6 print:max-w-none print:p-0">
           {children}
         </div>
+        <footer className="no-print border-t border-slate-200 bg-white/80 px-4 py-3 text-center text-xs text-slate-500">
+          Developed &amp; Managed by{" "}
+          <span className="font-semibold text-slate-700">Tirth Chavda</span>
+        </footer>
       </main>
     </div>
   );
