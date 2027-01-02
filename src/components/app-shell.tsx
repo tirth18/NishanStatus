@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Building2,
   CheckCircle2,
@@ -12,7 +12,6 @@ import {
   Menu,
   Printer,
   Settings,
-  Trash2,
   Upload,
   Users,
   X,
@@ -30,8 +29,7 @@ interface AppShellProps {
 
 export function AppShell({ children, activeCycleId }: AppShellProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { db, importFullBackup, removeBrowserData } = useBillingStore();
+  const { db, importFullBackup } = useBillingStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [backupStatus, setBackupStatus] = React.useState<{
     type: "ok" | "err";
@@ -220,28 +218,6 @@ export function AppShell({ children, activeCycleId }: AppShellProps) {
           >
             <Upload className="h-3.5 w-3.5" />
             Upload Backup (.json)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-full justify-start border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Remove all saved JSON data from THIS browser?\n\nYour downloaded .json backup files and other devices will NOT be affected. Click OK to clear this browser now."
-                )
-              ) {
-                removeBrowserData();
-                setBackupStatus({
-                  type: "ok",
-                  text: "Removed all saved data from this browser.",
-                });
-                router.push("/");
-              }
-            }}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Remove Data (This Browser)
           </Button>
           {backupStatus && (
             <p
