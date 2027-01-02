@@ -13,6 +13,7 @@ import {
   createEmptyDatabase,
 } from "@/lib/seed-data";
 import {
+  LOCAL_STORAGE_KEY,
   applyPreviousReadingsInDb,
   applySpreadsheetRowsInDb,
   approveBlocksInDb,
@@ -120,6 +121,7 @@ interface BillingStoreContextValue {
   importFullBackup: (backup: BillingDatabase) => { ok: boolean; error?: string };
   clearBillingData: () => void;
   clearAllData: () => void;
+  removeBrowserData: () => void;
   resetToDemoData: () => void;
 }
 
@@ -255,6 +257,19 @@ export function BillingStoreProvider({
       },
       clearAllData: () => {
         commit(createEmptyDatabase());
+      },
+      removeBrowserData: () => {
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+            window.localStorage.removeItem("nishan_billing_db_v1");
+          } catch {
+            // ignore storage errors
+          }
+        }
+        const empty = createEmptyDatabase();
+        dbRef.current = empty;
+        setDb(empty);
       },
       resetToDemoData: () => {
         commit(createCleanDatabase());

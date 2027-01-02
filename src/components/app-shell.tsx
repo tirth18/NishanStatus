@@ -2,21 +2,22 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Building2,
   CheckCircle2,
   Download,
   FileSpreadsheet,
-  HardDrive,
   LayoutDashboard,
   Menu,
   Printer,
   Settings,
+  Trash2,
   Upload,
   Users,
   X,
 } from "lucide-react";
+import type { BillingDatabase } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { downloadFullJsonBackup } from "@/lib/csv-export";
 import { useBillingStore } from "./billing-store-provider";
@@ -29,8 +30,44 @@ interface AppShellProps {
 
 export function AppShell({ children, activeCycleId }: AppShellProps) {
   const pathname = usePathname();
-  const { db } = useBillingStore();
+  const router = useRouter();
+  const { db, importFullBackup, removeBrowserData } = useBillingStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [backupStatus, setBackupStatus] = React.useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
+  const uploadInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  async function handleSidebarBackupUpload(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBackupStatus(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as BillingDatabase;
+      const res = importFullBackup(parsed);
+      if (!res.ok) {
+        setBackupStatus({
+          type: "err",
+          text: res.error ?? "Invalid backup JSON file.",
+        });
+        return;
+      }
+      setBackupStatus({
+        type: "ok",
+        text: `Restored ${parsed.cycles.length} month(s) & ${parsed.units.length} units.`,
+      });
+    } catch {
+      setBackupStatus({
+        type: "err",
+        text: "Could not read this JSON file.",
+      });
+    }
+  }
 
   const cycleSuffix = activeCycleId ? `?cycleId=${activeCycleId}` : "";
 
@@ -159,15 +196,6 @@ export function AppShell({ children, activeCycleId }: AppShellProps) {
         </nav>
 
         <div className="space-y-2 border-t border-slate-200 p-3">
-          <div className="flex items-start gap-2 rounded-lg bg-emerald-50 px-2.5 py-2 text-[11px] text-emerald-900">
-            <HardDrive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
-            <div>
-              <p className="font-semibold">No Database Needed</p>
-              <p className="text-[10.5px] text-emerald-800">
-                Auto-saved in this browser. Download a backup anytime.
-              </p>
-            </div>
-          </div>
           <Button
             variant="outline"
             size="sm"
@@ -177,6 +205,56 @@ export function AppShell({ children, activeCycleId }: AppShellProps) {
             <Download className="h-3.5 w-3.5" />
             Download Backup (.json)
           </Button>
+          <input
+            ref={uploadInputRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handleSidebarBackupUpload}
+            className="hidden"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full justify-start border-blue-200 bg-blue-50/70 text-blue-900 hover:bg-blue-100"
+            onClick={() => uploadInputRef.current?.click()}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Upload Backup (.json)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full justify-start border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Remove all saved JSON data from THIS browser?\n\nYour downloaded .json backup files and other devices will NOT be affected. Click OK to clear this browser now."
+                )
+              ) {
+                removeBrowserData();
+                setBackupStatus({
+                  type: "ok",
+                  text: "Removed all saved data from this browser.",
+                });
+                router.push("/");
+              }
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove Data (This Browser)
+          </Button>
+          {backupStatus && (
+            <p
+              className={cn(
+                "rounded px-2 py-1 text-[10.5px] font-medium",
+                backupStatus.type === "ok"
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "bg-red-50 text-red-700"
+              )}
+            >
+              {backupStatus.text}
+            </p>
+          )}
         </div>
       </aside>
 
